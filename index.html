@@ -25,9 +25,10 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}
 <main><div id="notice" class="notice" role="status" hidden></div><div id="content"></div></main>
 <script>
 (function () {
-  var SOURCE = 'https://raw.githubusercontent.com/Kprince1101/status-dashboard/data/status.json';
-  var REFRESH_MS = 60000;
-  var STALE_MINUTES = 30;
+  var API = 'https://api.github.com/repos/Kprince1101/status-dashboard/contents/status.json?ref=data';
+  var RAW = 'https://raw.githubusercontent.com/Kprince1101/status-dashboard/data/status.json';
+  var REFRESH_MS = 120000;
+  var STALE_MINUTES = 12;
   var state = { data: null, error: null, failedAt: null };
   var CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   var STAMP = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' });
@@ -193,8 +194,8 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}
       return;
     }
     var apps = Object.keys(d.apps);
-    document.getElementById('status').textContent = d.status_line + '. The page checks for new data every minute; the run publishes it at most every 5 minutes.';
-    document.getElementById('asof').textContent = 'Data as of ' + stamp(d.generated_at);
+    document.getElementById('status').textContent = d.status_line + '.';
+    document.getElementById('asof').textContent = 'Updated every 5 minutes. Data as of ' + stamp(d.generated_at) + ' (' + Math.max(0, minutesOld(d.generated_at)) + ' min ago).';
     var main = el('div', {}, [
       el('h2', { text: 'Overall' }), overall(d, apps),
       el('h2', { text: 'Screens and packages by status' }),
@@ -210,12 +211,19 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}
   function valid(d) {
     return d && d.schema === 2 && typeof d.generated_at === 'string' && d.apps && d.overall && Array.isArray(d.statuses) && d.events;
   }
-  function load() {
-    fetch(SOURCE + '?t=' + Date.now(), { cache: 'no-store' })
+  function getJson(url, headers) {
+    return fetch(url, { cache: 'no-store', headers: headers })
       .then(function (res) {
         if (!res.ok) { throw new Error('HTTP ' + res.status); }
         return res.json();
-      })
+      });
+  }
+  function fetchData() {
+    return getJson(API, { Accept: 'application/vnd.github.raw' })
+      .catch(function () { return getJson(RAW + '?t=' + Date.now()); });
+  }
+  function load() {
+    fetchData()
       .then(function (d) {
         if (!valid(d)) { throw new Error('unexpected data format'); }
         state.data = d;
