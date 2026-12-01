@@ -1,13 +1,17 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>OPTins retrofit progress</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-:root{--navy:#9cc3ea;--blue:#4a90d9;--sky:#1a2533;--line:#2c3a4a;--ink:#d5dde6;--warn:#ff8a80;--warnbg:#3a1d1d;--ok:#6fcf97;--page:#0f1722;--card:#151f2b;--track:#24313f;--head:#0b1220;--muted:#93a1b0;--notice:#ffd479;--noticebg:#33290f}
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--page);font-size:15px;line-height:1.4}
-header{background:var(--head);color:#fff;padding:14px 24px;border-bottom:1px solid var(--line)}header h1{margin:0;font-size:22px;font-weight:600}header p{margin:4px 0 0;font-size:13px;opacity:.9}
-main{padding:16px 24px;max-width:1500px}h2{color:var(--navy);font-size:18px;margin:22px 0 8px;border-bottom:2px solid var(--blue);padding-bottom:4px}
-h3{color:var(--navy);margin:0 0 6px;font-size:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
-.card{border:1px solid var(--line);border-radius:6px;padding:12px 14px;background:var(--card)}.card.overall{background:var(--sky)}
-.bar{height:14px;background:var(--track);border-radius:7px;overflow:hidden;margin:2px 0 10px}.fill{height:100%;background:var(--blue)}
+:root{--navy:#d9c79a;--blue:#8fa66a;--sky:#2e2a1e;--line:#3d3628;--ink:#ede4d3;--warn:#e08e6d;--warnbg:#3a2219;--ok:#9cbf6e;--page:#1b1712;--card:#26211a;--track:#3a3326;--head:#14110d;--muted:#b3a68d;--notice:#ffd479;--noticebg:#33290f;--pill:#4f5e35;--fill-from:#6f8a4c;--fill-to:#a3b86f;--gold:rgba(201,169,92,.6);--glow:rgba(143,166,106,.1);--idle:#8a8273;--column:1280px}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:radial-gradient(ellipse 1100px 420px at 50% 0,var(--glow),transparent 70%) no-repeat,var(--page);font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums;min-height:100vh}
+header{background:rgba(20,17,13,.55);color:var(--ink);padding:14px 0;border-bottom:1px solid var(--line)}header .wrap{max-width:var(--column);margin:0 auto;padding:0 24px}header h1{margin:0;font-size:22px;font-weight:700}header p{margin:4px 0 0;font-size:13px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--idle);margin-right:6px;vertical-align:middle}.dot.live{background:var(--ok);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(156,191,110,.6)}50%{box-shadow:0 0 0 5px rgba(156,191,110,0)}}
+@media (prefers-reduced-motion:reduce){.dot.live{animation:none}}
+main{padding:16px 24px;max-width:var(--column);margin:0 auto}h2{color:var(--navy);font-size:18px;font-weight:700;margin:22px 0 8px;border-bottom:2px solid var(--blue);padding-bottom:4px}
+h3{color:var(--navy);margin:0 0 6px;font-size:16px;font-weight:700}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--card);box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 8px 24px rgba(0,0,0,.35)}.card.overall{background:var(--sky);border-top:2px solid var(--gold)}
+.bar{height:14px;background:var(--track);border-radius:7px;overflow:hidden;margin:2px 0 10px}.fill{height:100%;background:linear-gradient(90deg,var(--fill-from),var(--fill-to))}
+@media (max-width:639px){header .wrap,main{padding-left:16px;padding-right:16px}.grid{grid-template-columns:1fr}}
 .bar-label{font-size:13px}.big{font-size:20px;font-weight:600;color:var(--navy)}.muted{color:var(--muted);font-size:13px}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--navy);background:var(--sky)}.n{font-variant-numeric:tabular-nums;text-align:right}
@@ -18,18 +22,22 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}
 .ptrack{display:flex;align-items:center;gap:8px;margin-top:2px}.ptrack .bar{flex:1;margin:0}.ptrack .pct{font-size:12px;color:var(--muted);min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
 .tiles{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.tile{flex:1 1 auto;background:var(--page);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
 .tile .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}.tile .v{font-size:16px;font-weight:600;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}.tile .v small{display:block;font-size:11px;font-weight:400;color:var(--muted);white-space:nowrap}
-.pill{display:inline-block;background:var(--page);border:1px solid var(--blue);color:var(--navy);border-radius:999px;padding:1px 10px;font-size:12px;margin-left:8px;vertical-align:middle;font-weight:400}
+.pill{display:inline-block;background:var(--pill);border:1px solid var(--blue);color:var(--ink);border-radius:999px;padding:1px 10px;font-size:12px;margin-left:8px;vertical-align:middle;font-weight:400}
 .foot{margin:24px 0 8px;font-size:12px;color:var(--muted)}
 </style></head><body>
-<header><h1>OPTins retrofit: live progress</h1><p id="status">Loading the latest data.</p><p id="asof"></p></header>
+<header><div class="wrap"><h1>OPTins retrofit: live progress</h1><p id="status">Loading the latest data.</p><p><span id="dot" class="dot" aria-hidden="true"></span><span id="asof"></span></p></div></header>
 <main><div id="notice" class="notice" role="status" hidden></div><div id="content"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script>
 (function () {
-  var API = 'https://api.github.com/repos/Kprince1101/status-dashboard/contents/status.json?ref=data';
-  var RAW = 'https://raw.githubusercontent.com/Kprince1101/status-dashboard/data/status.json';
+  var SUPABASE_URL = 'https://lbafivjtshpvtfisgbyp.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_pTVKhuuTRsxtn_Jz41wu6A_uT86ok-j';
+  var ROW = 'current';
+  var REST = SUPABASE_URL + '/rest/v1/retrofit_status?id=eq.' + ROW + '&select=payload,updated_at';
   var REFRESH_MS = 120000;
+  var TICK_MS = 30000;
   var STALE_MINUTES = 12;
-  var state = { data: null, error: null, failedAt: null };
+  var state = { data: null, error: null, failedAt: null, live: false, poller: null };
   var CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   var STAMP = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' });
   function el(tag, attrs, kids) {
@@ -186,8 +194,26 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}
     notice.textContent = messages.join(' ');
     notice.hidden = !messages.length;
   }
-  function render() {
+  function renderHeader() {
+    var d = state.data;
+    var lead = 'Checking every 2 minutes while reconnecting.';
+    document.getElementById('dot').className = 'dot';
+    if (state.live) {
+      lead = 'Live.';
+      document.getElementById('dot').className = 'dot live';
+    }
+    if (!d) {
+      document.getElementById('asof').textContent = lead;
+      return;
+    }
+    document.getElementById('asof').textContent = lead + ' Data as of ' + stamp(d.generated_at) + ' (' + Math.max(0, minutesOld(d.generated_at)) + ' min ago).';
+  }
+  function tick() {
     renderNotice();
+    renderHeader();
+  }
+  function render() {
+    tick();
     var d = state.data;
     if (!d) {
       if (state.error) { document.getElementById('status').textContent = 'No data could be loaded yet.'; }
@@ -195,7 +221,6 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}
     }
     var apps = Object.keys(d.apps);
     document.getElementById('status').textContent = d.status_line + '.';
-    document.getElementById('asof').textContent = 'Updated every 5 minutes. Data as of ' + stamp(d.generated_at) + ' (' + Math.max(0, minutesOld(d.generated_at)) + ' min ago).';
     var main = el('div', {}, [
       el('h2', { text: 'Overall' }), overall(d, apps),
       el('h2', { text: 'Screens and packages by status' }),
@@ -219,8 +244,11 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}
       });
   }
   function fetchData() {
-    return getJson(API, { Accept: 'application/vnd.github.raw' })
-      .catch(function () { return getJson(RAW + '?t=' + Date.now()); });
+    return getJson(REST, { apikey: SUPABASE_KEY, Accept: 'application/json' })
+      .then(function (rows) {
+        if (!Array.isArray(rows) || !rows.length) { throw new Error('no status row'); }
+        return rows[0].payload;
+      });
   }
   function load() {
     fetchData()
@@ -236,7 +264,36 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}
         render();
       });
   }
+  function startPolling() {
+    if (state.poller) { return; }
+    state.poller = setInterval(load, REFRESH_MS);
+  }
+  function stopPolling() {
+    clearInterval(state.poller);
+    state.poller = null;
+  }
+  function setLive(on) {
+    state.live = on;
+    if (on) { stopPolling(); } else { startPolling(); }
+    renderHeader();
+  }
+  function subscribe() {
+    if (!window.supabase || !window.supabase.createClient) { return; }
+    var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    client.channel('retrofit-status-' + ROW)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'retrofit_status', filter: 'id=eq.' + ROW }, load)
+      .subscribe(function (status) {
+        if (status === 'SUBSCRIBED') {
+          setLive(true);
+          load();
+          return;
+        }
+        setLive(false);
+      });
+  }
   load();
-  setInterval(load, REFRESH_MS);
+  startPolling();
+  subscribe();
+  setInterval(tick, TICK_MS);
 })();
 </script></body></html>
