@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>OPTins retrofit progress</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-:root{--navy:#d9c79a;--blue:#8fa66a;--sky:#2e2a1e;--line:#3d3628;--ink:#ede4d3;--warn:#e08e6d;--warnbg:#3a2219;--ok:#9cbf6e;--page:#1b1712;--card:#26211a;--track:#3a3326;--head:#14110d;--muted:#b3a68d;--notice:#ffd479;--noticebg:#33290f;--pill:#4f5e35;--fill-from:#6f8a4c;--fill-to:#a3b86f;--gold:rgba(201,169,92,.6);--glow:rgba(143,166,106,.1);--idle:#8a8273;--column:1280px}
+:root{--navy:#d9c79a;--blue:#8fa66a;--sky:#2e2a1e;--line:#3d3628;--ink:#ede4d3;--warn:#e08e6d;--warnbg:#3a2219;--ok:#9cbf6e;--page:#1b1712;--card:#26211a;--track:#3a3326;--head:#14110d;--muted:#b3a68d;--notice:#ffd479;--noticebg:#33290f;--pill:#4f5e35;--fill-from:#6f8a4c;--fill-to:#a3b86f;--gold:rgba(201,169,92,.6);--glow:rgba(143,166,106,.1);--idle:#8a8273;--gold-dot:#c9a95c;--column:1280px}
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:radial-gradient(ellipse 1100px 420px at 50% 0,var(--glow),transparent 70%) no-repeat,var(--page);font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums;min-height:100vh}
 header{background:rgba(20,17,13,.55);color:var(--ink);padding:14px 0;border-bottom:1px solid var(--line)}header .wrap{max-width:var(--column);margin:0 auto;padding:0 24px}header h1{margin:0;font-size:22px;font-weight:700}header p{margin:4px 0 0;font-size:13px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--idle);margin-right:6px;vertical-align:middle}.dot.live{background:var(--ok);animation:pulse 2s ease-in-out infinite}
@@ -24,6 +24,8 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}
 .tile .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}.tile .v{font-size:16px;font-weight:600;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}.tile .v small{display:block;font-size:11px;font-weight:400;color:var(--muted);white-space:nowrap}
 .pill{display:inline-block;background:var(--pill);border:1px solid var(--blue);color:var(--ink);border-radius:999px;padding:1px 10px;font-size:12px;margin-left:8px;vertical-align:middle;font-weight:400}
 .foot{margin:24px 0 8px;font-size:12px;color:var(--muted)}
+ul.esc{list-style:none;margin:8px 0 0;padding:0;font-size:12px;color:var(--muted)}ul.esc li{margin:2px 0;padding-left:13px;text-indent:-13px;overflow-wrap:anywhere}ul.esc .dot{width:7px;height:7px}
+.dot.fix{background:var(--blue)}.dot.ask{background:var(--gold-dot)}.dot.done{background:var(--idle)}
 </style></head><body>
 <header><div class="wrap"><h1>OPTins retrofit: live progress</h1><p id="status">Loading the latest data.</p><p><span id="dot" class="dot" aria-hidden="true"></span><span id="asof"></span></p></div></header>
 <main><div id="notice" class="notice" role="status" hidden></div><div id="content"></div></main>
@@ -134,13 +136,27 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}
     if (/^Final/.test(p)) { return 'Final checks'; }
     return p;
   }
+  function whoDot(who) {
+    var w = text(who);
+    if (/^Question/.test(w)) { return 'ask'; }
+    if (/^Decided/.test(w)) { return 'done'; }
+    if (/^(Fix|Prism|Lens)/.test(w)) { return 'fix'; }
+    return 'done';
+  }
+  function escLines(lines) {
+    if (!Array.isArray(lines) || !lines.length) { return null; }
+    return el('ul', { 'class': 'esc', 'aria-label': 'Open escalations' }, lines.map(function (l) {
+      return el('li', {}, [el('span', { 'class': 'dot ' + whoDot(l.who), 'aria-hidden': 'true' }), text(l.text)]);
+    }));
+  }
   function overall(d, apps) {
     var o = d.overall;
     var card = el('div', { 'class': 'card overall' }, [
       el('h3', { text: 'All apps' }),
       pbar(o.packages_done, o.packages_total, 'packages'),
       pbar(o.elements_removed, o.elements_start, 'legacy elements'),
-      tiles(o, o.elapsed)
+      tiles(o, o.elapsed),
+      escLines(d.open_escalation_lines)
     ]);
     var cards = apps.map(function (key) {
       var a = d.apps[key];
