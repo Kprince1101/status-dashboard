@@ -125,7 +125,8 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}.t
         line('Elapsed: ', text(o.elapsed)),
         line('Time remaining (estimate from finished package times, not a measurement): ', text(o.estimate), '; integration rounds, Layer 3 and the final steps come after.'),
         line('Credits used so far: ', text(o.credits)),
-        line('Agents working now: ', String(o.agents))
+        line('Agents working now: ', String(o.agents)),
+        line('Escalations for you after the run: ', String(forYou(d)))
       ]));
     var cards = apps.map(function (key) {
       var a = d.apps[key];
@@ -144,13 +145,39 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}.t
     }));
   }
 
-  function escalations(d) {
-    var card = el('div', { 'class': 'card' }, [el('h3', { text: 'Escalations (' + d.escalations.length + ' open)' })]);
-    if (!d.escalations.length) { card.appendChild(el('p', { 'class': 'muted', text: 'None.' })); return card; }
-    card.appendChild(table(['When', 'Kind', 'Package', 'What'], d.escalations.slice(0, 15).map(function (e) {
-      return [clock(e.at), el('span', { 'class': 'tag', text: text(e.kind) }), text(e['package']), text(e.detail)];
+  var GROUPS = [
+    { key: 'handled', title: 'Being handled by the run', label: 'Where it is' },
+    { key: 'owner', title: 'For you after the run', label: 'What to do' },
+    { key: 'resolved', title: 'Resolved', label: '' }
+  ];
+  var RESOLVED_SHOWN = 10;
+  function groupOf(e) {
+    return e.group || 'owner';
+  }
+  function forYou(d) {
+    return d.escalations.filter(function (e) { return groupOf(e) === 'owner'; }).length;
+  }
+  function escalationCard(g, items) {
+    var card = el('div', { 'class': 'card' }, [el('h3', { text: g.title + ' (' + items.length + ')' })]);
+    if (!items.length) { card.appendChild(el('p', { 'class': 'muted', text: 'None.' })); return card; }
+    if (g.key === 'resolved') {
+      var list = el('ol', { 'class': 'events' }, items.slice(0, RESOLVED_SHOWN).map(function (e) {
+        return el('li', {}, [el('b', { text: clock(e.at) }), ' ', el('span', { 'class': 'tag', text: text(e.kind) }), ' ' + text(e['package']) + ': ' + text(e.why)]);
+      }));
+      var kids = [el('summary', { text: 'Show the ' + items.length + ' resolved' }), list];
+      if (items.length > RESOLVED_SHOWN) { kids.push(el('p', { 'class': 'muted', text: 'and ' + (items.length - RESOLVED_SHOWN) + ' more' })); }
+      card.appendChild(el('details', {}, kids));
+      return card;
+    }
+    card.appendChild(table(['When', 'Kind', 'Package', g.label, 'Detail'], items.map(function (e) {
+      return [clock(e.at), el('span', { 'class': 'tag', text: text(e.kind) }), text(e['package']), text(e.why), text(e.detail)];
     })));
     return card;
+  }
+  function escalations(d) {
+    return el('div', { 'class': 'grid' }, GROUPS.map(function (g) {
+      return escalationCard(g, d.escalations.filter(function (e) { return groupOf(e) === g.key; }));
+    }));
   }
 
   function library(d) {
@@ -219,8 +246,9 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}.t
       el('h2', { text: 'Last 20 events' }),
       el('div', { 'class': 'grid' }, apps.map(function (k) { return el('div', { 'class': 'card' }, [el('h3', { text: d.apps[k].name }), eventList(d.events[k])]); })),
       el('div', { 'class': 'card events-run' }, [el('h3', { text: 'Library and run' }), eventList(d.events.run)]),
-      el('h2', { text: 'Open escalations and library requests' }),
-      el('div', { 'class': 'grid' }, [escalations(d), library(d)]),
+      el('h2', { text: 'Escalations' }), escalations(d),
+      el('h2', { text: 'Library requests' }),
+      el('div', { 'class': 'grid' }, [library(d)]),
       el('h2', { text: 'Credits by role' }), credits(d),
       el('p', { 'class': 'muted', text: 'Credits come from finished prompt turns in the Kiro session records; a turn still running is counted when it ends. The counts in PLAN/run/metrics/LIVE.md are regenerated with this data.' })
     ]);
