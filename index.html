@@ -10,10 +10,10 @@ h3{color:var(--navy);margin:0 0 6px;font-size:16px}.grid{display:grid;grid-templ
 .bar{height:14px;background:var(--track);border-radius:7px;overflow:hidden;margin:2px 0 10px}.fill{height:100%;background:var(--blue)}
 .bar-label{font-size:13px}.big{font-size:20px;font-weight:600;color:var(--navy)}.muted{color:var(--muted);font-size:13px}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--navy);background:var(--sky)}.banner{background:var(--warnbg);border:2px solid var(--warn);color:var(--warn);border-radius:6px;padding:10px 14px;margin:12px 0;font-weight:600}
-.banner ul{margin:6px 0 0 18px;font-weight:400}.okline{color:var(--ok);font-weight:600}.n{font-variant-numeric:tabular-nums;text-align:right}
-ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}.tag{display:inline-block;background:var(--blue);color:#fff;border-radius:3px;padding:0 6px;font-size:12px}
-.events-run{margin-top:14px}.notice{background:var(--noticebg);border:2px solid var(--notice);color:var(--notice);border-radius:6px;padding:10px 14px;margin:12px 0;font-weight:600}
+th{color:var(--navy);background:var(--sky)}.n{font-variant-numeric:tabular-nums;text-align:right}
+ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}
+.counts{display:flex;gap:18px;margin:6px 0}.count b{font-size:18px;color:var(--navy)}
+.notice{background:var(--noticebg);border:2px solid var(--notice);color:var(--notice);border-radius:6px;padding:10px 14px;margin:12px 0;font-weight:600}
 </style></head><body>
 <header><h1>OPTins retrofit: live progress</h1><p id="status">Loading the latest data.</p><p id="asof"></p></header>
 <main><div id="notice" class="notice" role="status" hidden></div><div id="content"></div></main>
@@ -25,7 +25,6 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}.t
   var state = { data: null, error: null, failedAt: null };
   var CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   var STAMP = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' });
-
   function el(tag, attrs, kids) {
     var node = document.createElement(tag);
     Object.keys(attrs || {}).forEach(function (key) {
@@ -39,27 +38,22 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}.t
     });
     return node;
   }
-
   function clock(iso) {
     if (!iso) { return ''; }
     return CLOCK.format(new Date(iso));
   }
-
   function stamp(iso) {
     var parts = {};
     STAMP.formatToParts(new Date(iso)).forEach(function (p) { parts[p.type] = p.value; });
     return parts.year + '-' + parts.month + '-' + parts.day + ' ' + parts.hour + ':' + parts.minute + ' ' + parts.timeZoneName;
   }
-
   function num(value) {
     return Number(value || 0).toLocaleString('en-US');
   }
-
   function text(value) {
     if (value === null || value === undefined) { return ''; }
     return String(value);
   }
-
   function bar(done, total, label) {
     var pct = 0;
     if (total) { pct = Math.min(100, Math.round(100 * done / total)); }
@@ -70,7 +64,6 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}.t
       el('div', { 'class': 'bar', role: 'progressbar', 'aria-valuenow': String(pct), 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': label }, [fill])
     ];
   }
-
   function table(head, rows, numeric) {
     var cols = numeric || [];
     var header = el('tr', {}, head.map(function (h, i) {
@@ -85,133 +78,79 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}.t
       }));
     })));
   }
-
   function line(label, value, tail) {
     return el('div', {}, [label, el('b', { text: value }), tail || '']);
   }
-
   function minutesOld(iso) {
     return Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
   }
-
   function age(mins) {
     if (mins < 60) { return mins + ' min'; }
     var rest = String(mins % 60);
     if (rest.length < 2) { rest = '0' + rest; }
     return Math.floor(mins / 60) + ' h ' + rest + ' min';
   }
-
-  function eventList(lines) {
-    if (!lines || !lines.length) { return el('p', { 'class': 'muted', text: 'No events yet.' }); }
-    return el('ol', { 'class': 'events' }, lines.map(function (e) {
-      return el('li', {}, [el('b', { text: clock(e.at) }), ' ' + text(e.text)]);
-    }));
+  function finish(iso) {
+    if (!iso) { return 'not available yet'; }
+    return stamp(iso);
   }
-
+  function escalationCounts(item) {
+    return el('div', { 'class': 'counts' }, [
+      el('div', { 'class': 'count' }, ['Open escalations: ', el('b', { text: num(item.open_escalations) })]),
+      el('div', { 'class': 'count' }, ['Resolved escalations: ', el('b', { text: num(item.resolved_escalations) })])
+    ]);
+  }
+  function overall(d, apps) {
+    var o = d.overall;
+    var card = el('div', { 'class': 'card overall' }, [el('h3', { text: 'All apps' })]
+      .concat(bar(o.packages_done, o.packages_total, 'Packages integrated'))
+      .concat(bar(o.elements_removed, o.elements_start, 'Legacy elements removed'))
+      .concat([
+        line('Elapsed: ', text(o.elapsed)),
+        line('Time remaining (estimate from finished package times, not a measurement): ', text(o.estimate), '; integration rounds, Layer 3 and the final steps come after.'),
+        line('Estimated finish of the package work: ', finish(o.estimated_finish)),
+        line('Agents working now: ', num(o.agents_working)),
+        escalationCounts(o)
+      ]));
+    var cards = apps.map(function (key) {
+      var a = d.apps[key];
+      return el('div', { 'class': 'card' }, [el('h3', { text: a.name }), el('div', { 'class': 'big', text: a.phase })]
+        .concat(bar(a.packages_done, a.packages_total, 'Packages integrated'))
+        .concat(bar(a.elements_removed, a.elements_start, 'Legacy elements removed'))
+        .concat([
+          el('div', { 'class': 'muted', text: 'Remaining package work: ' + text(a.estimate) + '. Estimated finish: ' + finish(a.estimated_finish) + '.' }),
+          escalationCounts(a)
+        ]));
+    });
+    return el('div', { 'class': 'grid' }, [card].concat(cards));
+  }
   function statusTable(d, app) {
-    return table(['Status', 'Count', 'Packages'], d.statuses.map(function (s) {
+    return table(['Status', 'Count', 'Screens and packages'], d.statuses.map(function (s) {
       var names = app.packages[s] || [];
       var listed = names.slice(0, 12).join(', ');
       if (names.length > 12) { listed += ' and ' + (names.length - 12) + ' more'; }
       return [s, String(names.length), listed];
     }), [1]);
   }
-
-  function overall(d, apps) {
-    var o = d.overall;
-    var card = el('div', { 'class': 'card overall' }, bar(o.packages_done, o.packages_total, 'Packages integrated')
-      .concat(bar(o.elements_removed, o.elements_start, 'Legacy elements removed'))
-      .concat([
-        line('Elapsed: ', text(o.elapsed)),
-        line('Time remaining (estimate from finished package times, not a measurement): ', text(o.estimate), '; integration rounds, Layer 3 and the final steps come after.'),
-        line('Credits used so far: ', text(o.credits)),
-        line('Agents working now: ', String(o.agents)),
-        line('Escalations for you after the run: ', String(forYou(d)))
-      ]));
-    var cards = apps.map(function (key) {
-      var a = d.apps[key];
-      return el('div', { 'class': 'card' }, [el('h3', { text: a.name }), el('div', { 'class': 'big', text: a.phase_text })]
-        .concat(bar(a.packages_done, a.packages_total, 'Packages integrated'))
-        .concat(bar(a.elements_removed, a.elements_start, 'Legacy elements removed'))
-        .concat([el('div', { 'class': 'muted', text: 'Estimate for the remaining package work: ' + text(a.estimate) })]));
-    });
-    return el('div', { 'class': 'grid' }, [card].concat(cards));
-  }
-
-  function agents(d) {
-    if (!d.agents.length) { return el('p', { 'class': 'muted', text: 'No agent step is running right now.' }); }
-    return table(['Role', 'Step', 'Working on', 'Model', 'For'], d.agents.map(function (a) {
-      return [text(a.role_label), text(a.step), text(a.on), text(a.model), text(a['for']) + ' (since ' + clock(a.since) + ' CT)'];
+  function timeline(app) {
+    if (!app.timeline || !app.timeline.length) { return el('p', { 'class': 'muted', text: 'Not started.' }); }
+    return table(['Phase', 'Started', 'Finished'], app.timeline.map(function (p) {
+      var done = 'in progress';
+      if (p.finished) { done = clock(p.finished) + ' CT'; }
+      return [text(p.phase), clock(p.started) + ' CT', done];
     }));
   }
-
-  var GROUPS = [
-    { key: 'handled', title: 'Being handled by the run', label: 'Where it is' },
-    { key: 'owner', title: 'For you after the run', label: 'What to do' },
-    { key: 'resolved', title: 'Resolved', label: '' }
-  ];
-  var RESOLVED_SHOWN = 10;
-  function groupOf(e) {
-    return e.group || 'owner';
-  }
-  function forYou(d) {
-    return d.escalations.filter(function (e) { return groupOf(e) === 'owner'; }).length;
-  }
-  function escalationCard(g, items) {
-    var card = el('div', { 'class': 'card' }, [el('h3', { text: g.title + ' (' + items.length + ')' })]);
-    if (!items.length) { card.appendChild(el('p', { 'class': 'muted', text: 'None.' })); return card; }
-    if (g.key === 'resolved') {
-      var list = el('ol', { 'class': 'events' }, items.slice(0, RESOLVED_SHOWN).map(function (e) {
-        return el('li', {}, [el('b', { text: clock(e.at) }), ' ', el('span', { 'class': 'tag', text: text(e.kind) }), ' ' + text(e['package']) + ': ' + text(e.why)]);
-      }));
-      var kids = [el('summary', { text: 'Show the ' + items.length + ' resolved' }), list];
-      if (items.length > RESOLVED_SHOWN) { kids.push(el('p', { 'class': 'muted', text: 'and ' + (items.length - RESOLVED_SHOWN) + ' more' })); }
-      card.appendChild(el('details', {}, kids));
-      return card;
-    }
-    card.appendChild(table(['When', 'Kind', 'Package', g.label, 'Detail'], items.map(function (e) {
-      return [clock(e.at), el('span', { 'class': 'tag', text: text(e.kind) }), text(e['package']), text(e.why), text(e.detail)];
-    })));
-    return card;
-  }
-  function escalations(d) {
-    return el('div', { 'class': 'grid' }, GROUPS.map(function (g) {
-      return escalationCard(g, d.escalations.filter(function (e) { return groupOf(e) === g.key; }));
+  function milestones(lines) {
+    if (!lines || !lines.length) { return el('p', { 'class': 'muted', text: 'No milestones yet.' }); }
+    return el('ol', { 'class': 'events' }, lines.map(function (e) {
+      return el('li', {}, [el('b', { text: clock(e.at) }), ' ' + text(e.text)]);
     }));
   }
-
-  function library(d) {
-    var lib = d.library;
-    var card = el('div', { 'class': 'card' }, [
-      el('h3', { text: 'Library requests (' + lib.open.length + ' open)' }),
-      el('p', { 'class': 'muted', text: lib.batch + ' Released so far: ' + lib.released + '; ran out of attempts: ' + lib.exhausted + '.' })
-    ]);
-    if (lib.open.length) {
-      card.appendChild(table(['Request', 'Library', 'Component', 'Packages', 'Needs'], lib.open.map(function (r) {
-        return [text(r.id), text(r.library), text(r.component), (r.packages || []).join(', '), text(r.needs)];
-      })));
-    }
-    return card;
+  function perApp(d, apps, body) {
+    return el('div', { 'class': 'grid' }, apps.map(function (k) {
+      return el('div', { 'class': 'card' }, [el('h3', { text: d.apps[k].name }), body(k)]);
+    }));
   }
-
-  function credits(d) {
-    var c = d.credits;
-    if (!c.by_role.length) { return el('p', { 'class': 'muted', text: text(c.text) + '.' }); }
-    var t = table(['Role', 'Credits'], c.by_role.map(function (r) {
-      return [text(r.label), Number(r.credits || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })];
-    }), [1]);
-    t.appendChild(el('tr', {}, [el('th', { text: 'Total' }), el('th', { 'class': 'n', text: Number(c.total || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })]));
-    return t;
-  }
-
-  function stallBlock(d) {
-    if (d.stalls.length) {
-      return el('div', { 'class': 'banner', role: 'alert' }, ['No progress for 30 minutes or more:', el('ul', {}, d.stalls.map(function (s) { return el('li', { text: s }); }))]);
-    }
-    if (d.active) { return el('p', { 'class': 'okline', text: 'Everything has moved in the last 30 minutes.' }); }
-    return null;
-  }
-
   function renderNotice() {
     var notice = document.getElementById('notice');
     var messages = [];
@@ -226,7 +165,6 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}.t
     notice.textContent = messages.join(' ');
     notice.hidden = !messages.length;
   }
-
   function render() {
     renderNotice();
     var d = state.data;
@@ -238,28 +176,19 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}.t
     document.getElementById('status').textContent = d.status_line + '. The page checks for new data every minute; the run publishes it at most every 5 minutes.';
     document.getElementById('asof').textContent = 'Data as of ' + stamp(d.generated_at);
     var main = el('div', {}, [
-      stallBlock(d),
       el('h2', { text: 'Overall' }), overall(d, apps),
-      el('h2', { text: 'Packages by status' }),
-      el('div', { 'class': 'grid' }, apps.map(function (k) { return el('div', { 'class': 'card' }, [el('h3', { text: d.apps[k].name }), statusTable(d, d.apps[k])]); })),
-      el('h2', { text: 'Agents working now' }), agents(d),
-      el('h2', { text: 'Last 20 events' }),
-      el('div', { 'class': 'grid' }, apps.map(function (k) { return el('div', { 'class': 'card' }, [el('h3', { text: d.apps[k].name }), eventList(d.events[k])]); })),
-      el('div', { 'class': 'card events-run' }, [el('h3', { text: 'Library and run' }), eventList(d.events.run)]),
-      el('h2', { text: 'Escalations' }), escalations(d),
-      el('h2', { text: 'Library requests' }),
-      el('div', { 'class': 'grid' }, [library(d)]),
-      el('h2', { text: 'Credits by role' }), credits(d),
-      el('p', { 'class': 'muted', text: 'Credits come from finished prompt turns in the Kiro session records; a turn still running is counted when it ends. The counts in PLAN/run/metrics/LIVE.md are regenerated with this data.' })
+      el('h2', { text: 'Screens and packages by status' }),
+      perApp(d, apps, function (k) { return statusTable(d, d.apps[k]); }),
+      el('h2', { text: 'Phases' }),
+      perApp(d, apps, function (k) { return timeline(d.apps[k]); }),
+      el('h2', { text: 'Latest milestones' }),
+      perApp(d, apps, function (k) { return milestones(d.events[k]); })
     ]);
-    var content = document.getElementById('content');
-    content.replaceChildren(main);
+    document.getElementById('content').replaceChildren(main);
   }
-
   function valid(d) {
-    return d && d.schema === 1 && typeof d.generated_at === 'string' && d.apps && d.overall && Array.isArray(d.statuses);
+    return d && d.schema === 2 && typeof d.generated_at === 'string' && d.apps && d.overall && Array.isArray(d.statuses) && d.events;
   }
-
   function load() {
     fetch(SOURCE + '?t=' + Date.now(), { cache: 'no-store' })
       .then(function (res) {
@@ -278,7 +207,6 @@ ol.events{margin:0;padding-left:20px;font-size:13px}ol.events li{margin:2px 0}.t
         render();
       });
   }
-
   load();
   setInterval(load, REFRESH_MS);
 })();
