@@ -3,6 +3,11 @@
   "installCommand": null,
   "outputDirectory": ".",
   "cleanUrls": false,
+  "git": {
+    "deploymentEnabled": {
+      "data": false
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
