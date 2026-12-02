@@ -30,6 +30,10 @@ ul.esc{list-style:none;margin:8px 0 0;padding:0;font-size:12px;color:var(--muted
 .btn.main{background:linear-gradient(90deg,var(--fill-from),var(--fill-to));color:var(--head);border-color:var(--fill-to)}
 .btn:hover{border-color:var(--navy)}.btn:focus-visible{outline:2px solid var(--notice);outline-offset:2px}
 .dot.fix{background:var(--blue)}.dot.ask{background:var(--gold-dot)}.dot.done{background:var(--idle)}
+.stage{margin:0 0 6px;font-size:13px}.stage b{color:var(--navy)}
+ol.stages{list-style:none;display:flex;gap:4px;margin:0 0 6px;padding:0}ol.stages li{flex:1;text-align:center;font-size:11px;padding:3px 0;border-radius:6px;border:1px solid var(--line);background:var(--track);color:var(--muted)}
+ol.stages li.done{background:var(--pill);color:var(--ink)}ol.stages li.current{background:linear-gradient(90deg,var(--fill-from),var(--fill-to));border-color:var(--fill-to);color:var(--head);font-weight:600}
+.activity{margin:0 0 10px;font-size:12px;color:var(--muted)}
 </style></head><body>
 <header><div class="wrap"><h1>OPTins retrofit: live progress</h1><p id="status">Loading the latest data.</p><p><span id="dot" class="dot" aria-hidden="true"></span><span id="asof"></span></p></div></header>
 <nav class="report" aria-label="Run report"><a class="btn main" href="/report/retrofit-run-report.pdf" download>Download report (PDF)</a><a class="btn" href="/report/retrofit-run-report.html" download>Download report (HTML)</a></nav>
@@ -119,14 +123,38 @@ ul.esc{list-style:none;margin:8px 0 0;padding:0;font-size:12px;color:var(--muted
   function tile(label, value, note) {
     return el('div', { 'class': 'tile' }, [el('div', { 'class': 'k', text: label }), el('div', { 'class': 'v' }, [value, note ? el('small', { text: note }) : null])]);
   }
-  function etaTile(iso) {
-    if (!iso) { return tile('ETA', '\u2013 ', 'after a few packages finish'); }
-    return tile('ETA', clock(iso) + ' CT');
+  function etaTile(item) {
+    if (item.estimated_finish) { return tile('ETA', clock(item.estimated_finish) + ' CT'); }
+    if (/^no package work left/.test(text(item.estimate))) { return tile('ETA', '\u2013 ', 'package work done'); }
+    return tile('ETA', '\u2013 ', 'after a few packages finish');
+  }
+  function ago(iso) {
+    var mins = Math.max(0, minutesOld(iso));
+    if (mins < 1) { return 'under a minute ago'; }
+    return age(mins) + ' ago';
+  }
+  function stageLine(a) {
+    if (!a.stage) { return null; }
+    return el('p', { 'class': 'stage' }, ['Stage: ', el('b', { text: text(a.stage) })]);
+  }
+  var STAGE_WORDS = { done: 'done', current: 'in progress', todo: 'not started' };
+  function stageBar(a) {
+    if (!Array.isArray(a.stage_bar)) { return null; }
+    return el('ol', { 'class': 'stages', 'aria-label': 'Stages' }, a.stage_bar.map(function (s) {
+      var attrs = { 'class': text(s.state), 'aria-label': text(s.name) + ': ' + (STAGE_WORDS[s.state] || text(s.state)), text: text(s.name) };
+      if (s.state === 'current') { attrs['aria-current'] = 'step'; }
+      return el('li', attrs);
+    }));
+  }
+  function activityLine(a) {
+    var act = a.last_activity;
+    if (!act || !act.at) { return null; }
+    return el('p', { 'class': 'activity' }, ['Last activity: ' + text(act.text) + ', ', el('span', { 'class': 'ago', 'data-at': act.at, text: ago(act.at) })]);
   }
   function tiles(item, elapsed) {
     var list = [];
     if (elapsed !== undefined) { list.push(tile('Elapsed', short(elapsed))); }
-    list.push(etaTile(item.estimated_finish));
+    list.push(etaTile(item));
     if (item.agents_working !== undefined) { list.push(tile('Agents working', num(item.agents_working))); }
     list.push(tile('Escalations', num(item.open_escalations) + ' open \u00b7 ' + num(item.resolved_escalations) + ' resolved'));
     return el('div', { 'class': 'tiles' }, list);
@@ -167,6 +195,9 @@ ul.esc{list-style:none;margin:8px 0 0;padding:0;font-size:12px;color:var(--muted
       var a = d.apps[key];
       return el('div', { 'class': 'card' }, [
         el('h3', {}, [a.name, el('span', { 'class': 'pill', text: pill(a) })]),
+        stageLine(a),
+        stageBar(a),
+        activityLine(a),
         pbar(a.packages_done, a.packages_total, 'packages'),
         pbar(a.elements_removed, a.elements_start, 'legacy elements'),
         tiles(a)
@@ -232,6 +263,7 @@ ul.esc{list-style:none;margin:8px 0 0;padding:0;font-size:12px;color:var(--muted
   function tick() {
     renderNotice();
     renderHeader();
+    Array.prototype.forEach.call(document.querySelectorAll('.ago'), function (node) { node.textContent = ago(node.getAttribute('data-at')); });
   }
   function render() {
     tick();
